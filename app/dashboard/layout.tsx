@@ -37,7 +37,7 @@ export default function DashboardLayout({
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <Navbar />
-      <main className="flex-1 container mx-auto px-4 py-5 md:py-8 max-w-7xl pb-24 md:pb-8">
+      <main className="flex-1 container mx-auto px-4 py-5 md:py-8 max-w-7xl pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
         {children}
       </main>
     </div>

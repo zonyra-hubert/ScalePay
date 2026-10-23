@@ -15,7 +15,8 @@ import {
   Cell,
 } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatCurrency } from '@/utils/formatters';
+import { formatCompactCurrency, formatCurrency } from '@/utils/formatters';
+import { cn } from '@/lib/utils';
 import { useDatabase } from '@/hooks/use-database';
 
 interface ChartDataPoint {
@@ -83,13 +84,18 @@ const CustomTooltipPie = ({ active, payload, currency }: any) => {
   return null;
 };
 
+const TABS = [
+  { id: 'trends', label: 'Cash Flow Trends' },
+  { id: 'categories', label: 'Category Distribution' },
+] as const;
+
 export function DashboardCharts({ monthlyData, categoryData, activeMonthLabel }: DashboardChartsProps) {
   const { profile } = useDatabase();
   const currency = profile?.currency || 'GHS';
   const [activeTab, setActiveTab] = useState<'trends' | 'categories'>('trends');
 
   return (
-    <Card className="col-span-1 lg:col-span-2 border-border bg-card">
+    <Card className="shadow-xs">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 gap-3 border-b border-border/60">
         <div>
           <CardTitle className="text-base font-semibold">Cash Flow Analysis</CardTitle>
@@ -100,28 +106,28 @@ export function DashboardCharts({ monthlyData, categoryData, activeMonthLabel }:
           </CardDescription>
         </div>
 
-        {/* Tab Toggle Switch */}
-        <div className="flex bg-muted p-0.5 rounded-md border border-border self-start sm:self-auto">
-          <button
-            onClick={() => setActiveTab('trends')}
-            className={`px-2.5 py-1 text-xs font-medium rounded transition-[background-color,color] duration-150 cursor-pointer ${
-              activeTab === 'trends'
-                ? 'bg-card text-foreground shadow-xs font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Cash Flow Trends
-          </button>
-          <button
-            onClick={() => setActiveTab('categories')}
-            className={`px-2.5 py-1 text-xs font-medium rounded transition-[background-color,color] duration-150 cursor-pointer ${
-              activeTab === 'categories'
-                ? 'bg-card text-foreground shadow-xs font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            Category Distribution
-          </button>
+        <div
+          role="tablist"
+          aria-label="Chart view"
+          className="flex bg-muted p-0.5 rounded-lg border border-border self-start sm:self-auto"
+        >
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'px-2.5 py-1 text-xs font-medium rounded-md transition-[background-color,color] duration-150 cursor-pointer',
+                activeTab === tab.id
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </CardHeader>
 
@@ -130,45 +136,43 @@ export function DashboardCharts({ monthlyData, categoryData, activeMonthLabel }:
           monthlyData.every(d => d.income === 0 && d.expense === 0) ? (
             <div className="h-full w-full flex flex-col items-center justify-center text-center">
               <p className="text-xs text-muted-foreground">No financial data available for trend analysis.</p>
-              <p className="text-[11px] text-muted-foreground/80 mt-0.5">Log income and expenses to populate analytics.</p>
+              <p className="text-xs text-muted-foreground/80 mt-0.5">Log income and expenses to populate analytics.</p>
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%" minHeight={0} minWidth={0}>
-              <AreaChart data={monthlyData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
+              <AreaChart data={monthlyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#16a34a" stopOpacity={0.12} />
-                    <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--success)" stopOpacity={0.12} />
+                    <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="colorExpense" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#dc2626" stopOpacity={0.08} />
-                    <stop offset="95%" stopColor="#dc2626" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--destructive)" stopOpacity={0.08} />
+                    <stop offset="95%" stopColor="var(--destructive)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="2 2" className="stroke-border/40" vertical={false} />
                 <XAxis
                   dataKey="name"
-                  stroke="#94a3b8"
+                  stroke="var(--muted-foreground)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
                   dy={8}
                 />
                 <YAxis
-                  stroke="#94a3b8"
+                  stroke="var(--muted-foreground)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
-                  tickFormatter={(value) => {
-                    const symbol = currency === 'GHS' ? '₵' : '$';
-                    return `${symbol}${value}`;
-                  }}
+                  width={64}
+                  tickFormatter={(value: number) => formatCompactCurrency(value, currency)}
                 />
                 <Tooltip content={<CustomTooltipArea currency={currency} />} />
                 <Area
                   type="monotone"
                   dataKey="income"
-                  stroke="#16a34a"
+                  stroke="var(--success)"
                   strokeWidth={1.8}
                   fillOpacity={1}
                   fill="url(#colorIncome)"
@@ -179,7 +183,7 @@ export function DashboardCharts({ monthlyData, categoryData, activeMonthLabel }:
                 <Area
                   type="monotone"
                   dataKey="expense"
-                  stroke="#dc2626"
+                  stroke="var(--destructive)"
                   strokeWidth={1.8}
                   fillOpacity={1}
                   fill="url(#colorExpense)"
@@ -194,7 +198,7 @@ export function DashboardCharts({ monthlyData, categoryData, activeMonthLabel }:
           categoryData.length === 0 ? (
             <div className="h-full w-full flex flex-col items-center justify-center text-center">
               <p className="text-xs text-muted-foreground">No expenses recorded for this month.</p>
-              <p className="text-[11px] text-muted-foreground/80 mt-0.5">Log category expenses to see distribution.</p>
+              <p className="text-xs text-muted-foreground/80 mt-0.5">Log category expenses to see distribution.</p>
             </div>
           ) : (
             <div className="h-full w-full flex flex-col sm:flex-row items-center justify-center gap-6">

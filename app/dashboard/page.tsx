@@ -21,19 +21,30 @@ import {
 } from "@/components/ui/dialog";
 import { TransactionForm } from "@/components/forms/transaction-form";
 import { BudgetForm } from "@/components/forms/budget-form";
-import { formatCurrency, formatMonth, formatDate } from "@/utils/formatters";
+import {
+  formatCurrency,
+  formatMonth,
+  formatDate,
+  shiftMonth,
+} from "@/utils/formatters";
 import { AIInsightsModal } from "@/components/dashboard/ai-insights-modal";
 import PollWidget from "@/components/dashboard/poll-widget";
+import { MonthSwitcher } from "@/components/month-switcher";
+import { PageHeader } from "@/components/page-header";
+import {
+  BudgetProgress,
+  BUDGET_STATUS_TEXT,
+  getBudgetStatus,
+} from "@/components/budget-progress";
 import { CATEGORY_PRESETS } from "@/utils/constants";
+import { cn } from "@/lib/utils";
 import {
   Plus,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
   AlertCircle,
   TrendingUp,
   TrendingDown,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -46,7 +57,7 @@ const DashboardCharts = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-[340px] w-full bg-muted/30 animate-pulse rounded-lg" />
+      <div className="h-[400px] w-full bg-muted/40 animate-pulse rounded-xl" />
     ),
   },
 );
@@ -55,22 +66,61 @@ function DashboardSkeleton() {
   return (
     <div className="space-y-6 animate-pulse">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="h-24 bg-muted/30 rounded-lg" />
-        <div className="h-24 bg-muted/30 rounded-lg" />
-        <div className="h-24 bg-muted/30 rounded-lg" />
+        <div className="h-24 bg-muted/40 rounded-xl" />
+        <div className="h-24 bg-muted/40 rounded-xl" />
+        <div className="h-24 bg-muted/40 rounded-xl" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <div className="h-80 bg-muted/30 rounded-lg" />
-          <div className="h-64 bg-muted/30 rounded-lg" />
+          <div className="h-80 bg-muted/40 rounded-xl" />
+          <div className="h-64 bg-muted/40 rounded-xl" />
         </div>
         <div className="space-y-6">
-          <div className="h-80 bg-muted/30 rounded-lg" />
-          <div className="h-48 bg-muted/30 rounded-lg" />
+          <div className="h-80 bg-muted/40 rounded-xl" />
+          <div className="h-48 bg-muted/40 rounded-xl" />
         </div>
       </div>
     </div>
+  );
+}
+
+interface StatCardProps {
+  label: string;
+  value: string;
+  hint: string;
+  icon: LucideIcon;
+  tone: "success" | "destructive" | "neutral";
+  valueClassName?: string;
+}
+
+const TONE_CHIP: Record<StatCardProps["tone"], string> = {
+  success: "bg-success/10 text-success",
+  destructive: "bg-destructive/10 text-destructive",
+  neutral: "bg-secondary text-muted-foreground",
+};
+
+function StatCard({ label, value, hint, icon: Icon, tone, valueClassName }: StatCardProps) {
+  return (
+    <Card className="shadow-xs">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 pt-4 px-4">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <span className={cn("size-7 grid place-items-center rounded-md", TONE_CHIP[tone])}>
+          <Icon size={14} aria-hidden />
+        </span>
+      </CardHeader>
+      <CardContent className="px-4 pb-4">
+        <div
+          className={cn(
+            "text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-foreground",
+            valueClassName,
+          )}
+        >
+          {value}
+        </div>
+        <p className="text-xs text-muted-foreground mt-1">{hint}</p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -103,19 +153,6 @@ export default function DashboardPage() {
     .reduce((sum, t) => sum + t.amount, 0);
 
   const netSavings = totalIncome - totalExpenses;
-
-  // Month navigation controllers
-  const handlePrevMonth = () => {
-    const date = new Date(`${activeMonth}-01T12:00:00Z`);
-    date.setUTCMonth(date.getUTCMonth() - 1);
-    setActiveMonth(date.toISOString().substring(0, 7));
-  };
-
-  const handleNextMonth = () => {
-    const date = new Date(`${activeMonth}-01T12:00:00Z`);
-    date.setUTCMonth(date.getUTCMonth() + 1);
-    setActiveMonth(date.toISOString().substring(0, 7));
-  };
 
   // Generate monthly trend data for Area Chart (last 6 months relative to activeMonth)
   const monthlyChartData = Array.from({ length: 6 })
@@ -175,12 +212,13 @@ export default function DashboardPage() {
       .filter((t) => t.type === "expense" && t.category === b.category)
       .reduce((sum, t) => sum + t.amount, 0);
     const percentage = b.limit_amount > 0 ? (spent / b.limit_amount) * 100 : 0;
+    const status = getBudgetStatus(spent, b.limit_amount);
 
-    if (spent > b.limit_amount) {
+    if (status === "exceeded") {
       budgetAlerts.push(
         `${b.category} budget exceeded by ${formatCurrency(spent - b.limit_amount, currency)}.`,
       );
-    } else if (percentage >= 85) {
+    } else if (status === "warning") {
       budgetAlerts.push(
         `${b.category} budget at ${percentage.toFixed(0)}% of limit.`,
       );
@@ -190,6 +228,7 @@ export default function DashboardPage() {
       ...b,
       spent,
       percentage,
+      status,
     };
   });
 
@@ -197,9 +236,7 @@ export default function DashboardPage() {
   const recentTxs = activeMonthTxs.slice(0, 5);
 
   // Calculate Previous Month Data for AI
-  const prevDate = new Date(`${activeMonth}-01T12:00:00Z`);
-  prevDate.setUTCMonth(prevDate.getUTCMonth() - 1);
-  const prevMonthKey = prevDate.toISOString().substring(0, 7);
+  const prevMonthKey = shiftMonth(activeMonth, -1);
 
   const prevMonthTxs = transactions.filter(
     (t) => t.date.substring(0, 7) === prevMonthKey,
@@ -243,39 +280,11 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 animate-page-enter">
-      {/* Header section with Month Switcher & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1 animate-stagger-1">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
-            Financial Overview
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-normal">
-            Summary of cash flow, category budgets, and recent activity.
-          </p>
-        </div>
-
-        {/* Month controller & Actions */}
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <div className="flex items-center bg-card border border-border rounded-md p-0.5">
-            <button
-              onClick={handlePrevMonth}
-              className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors duration-150 cursor-pointer"
-              aria-label="Previous month"
-            >
-              <ChevronLeft size={15} />
-            </button>
-            <span className="text-xs font-semibold px-2.5 min-w-[90px] text-center select-none flex items-center gap-1.5 justify-center text-foreground">
-              <Calendar size={12} className="text-muted-foreground" />
-              {formatMonth(activeMonth)}
-            </span>
-            <button
-              onClick={handleNextMonth}
-              className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors duration-150 cursor-pointer"
-              aria-label="Next month"
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
+      <PageHeader
+        title="Financial Overview"
+        description="Summary of cash flow, category budgets, and recent activity."
+      >
+        <MonthSwitcher month={activeMonth} onChange={setActiveMonth} />
 
           <AIInsightsModal
             currentMonthData={currentMonthData}
@@ -286,10 +295,7 @@ export default function DashboardPage() {
           {/* Quick Transaction Creation Action */}
           <Dialog open={isAddTxOpen} onOpenChange={setIsAddTxOpen}>
             <DialogTrigger asChild>
-              <Button
-                size="sm"
-                className="h-8 gap-1.5 text-xs font-medium"
-              >
+              <Button size="lg" className="h-9">
                 <Plus size={14} />
                 <span>Log Transaction</span>
               </Button>
@@ -304,81 +310,47 @@ export default function DashboardPage() {
               <TransactionForm onSuccess={() => setIsAddTxOpen(false)} />
             </DialogContent>
           </Dialog>
-        </div>
-      </div>
+      </PageHeader>
 
       {isSyncing ? (
         <DashboardSkeleton />
       ) : (
         <>
-          {/* Three Main Financial Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-stagger-2">
-            {/* Total Income Card */}
-            <Card className="border-border bg-card transition-colors duration-150">
-              <CardHeader className="flex flex-row items-center justify-between pb-2 pt-4 px-4">
-                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Total Income
-                </span>
-                <TrendingUp size={15} className="text-emerald-600 dark:text-emerald-400" />
-              </CardHeader>
-              <CardContent className="px-4 pb-4">
-                <div className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground tabular-nums">
-                  {formatCurrency(totalIncome, currency)}
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 font-normal">
-                  Recorded in {formatMonth(activeMonth)}
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Total Expenses Card */}
-            <Card className="border-border bg-card transition-colors duration-150">
-              <CardHeader className="flex flex-row items-center justify-between pb-2 pt-4 px-4">
-                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Total Expenses
-                </span>
-                <TrendingDown size={15} className="text-rose-600 dark:text-rose-400" />
-              </CardHeader>
-              <CardContent className="px-4 pb-4">
-                <div className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground tabular-nums">
-                  {formatCurrency(totalExpenses, currency)}
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 font-normal">
-                  Recorded in {formatMonth(activeMonth)}
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Net Savings Card */}
-            <Card className="border-border bg-card transition-colors duration-150">
-              <CardHeader className="flex flex-row items-center justify-between pb-2 pt-4 px-4">
-                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Net Savings
-                </span>
-                <Wallet size={15} className="text-muted-foreground" />
-              </CardHeader>
-              <CardContent className="px-4 pb-4">
-                <div
-                  className={`text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums ${
-                    netSavings >= 0 ? "text-foreground" : "text-destructive"
-                  }`}
-                >
-                  {formatCurrency(netSavings, currency)}
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 font-normal">
-                  Net balance for period
-                </p>
-              </CardContent>
-            </Card>
+            <StatCard
+              label="Total income"
+              value={formatCurrency(totalIncome, currency)}
+              hint={`Recorded in ${formatMonth(activeMonth)}`}
+              icon={TrendingUp}
+              tone="success"
+            />
+            <StatCard
+              label="Total expenses"
+              value={formatCurrency(totalExpenses, currency)}
+              hint={`Recorded in ${formatMonth(activeMonth)}`}
+              icon={TrendingDown}
+              tone="destructive"
+            />
+            <StatCard
+              label="Net savings"
+              value={formatCurrency(netSavings, currency)}
+              hint="Net balance for period"
+              icon={Wallet}
+              tone="neutral"
+              valueClassName={netSavings < 0 ? "text-destructive" : undefined}
+            />
           </div>
 
           {/* Budget Warnings Alert */}
           {budgetAlerts.length > 0 && (
-            <div className="rounded-md border border-amber-500/20 bg-amber-500/5 p-3 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-300 animate-stagger-2">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <div
+              role="status"
+              className="rounded-lg border border-warning/25 bg-warning/5 p-3 flex items-start gap-2.5 text-sm animate-stagger-2"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-warning" aria-hidden />
               <div className="flex-1">
-                <span className="font-semibold block mb-0.5">Budget Threshold Alerts</span>
-                <ul className="list-disc list-inside space-y-0.5 text-xs text-muted-foreground font-normal">
+                <span className="font-semibold block mb-0.5 text-warning">Budget threshold alerts</span>
+                <ul className="list-disc list-inside space-y-0.5 text-xs text-muted-foreground">
                   {budgetAlerts.map((alert, i) => (
                     <li key={i}>{alert}</li>
                   ))}
@@ -399,7 +371,7 @@ export default function DashboardPage() {
               />
 
               {/* Recent Transactions Panel */}
-              <Card className="border-border bg-card">
+              <Card className="shadow-xs">
                 <CardHeader className="flex flex-row items-center justify-between pb-3 px-4 pt-4 border-b border-border/60">
                   <div>
                     <CardTitle className="text-sm font-semibold">
@@ -452,7 +424,7 @@ export default function DashboardPage() {
                               <td
                                 className={`py-2.5 px-4 text-right font-medium tabular-nums ${
                                   tx.type === "income"
-                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    ? "text-success"
                                     : "text-foreground"
                                 }`}
                               >
@@ -472,7 +444,7 @@ export default function DashboardPage() {
             {/* Right Column (1/3): Category Budgets & Feedback */}
             <div className="space-y-6">
               {/* Budgets Tracker Card */}
-              <Card className="border-border bg-card">
+              <Card className="shadow-xs">
                 <CardHeader className="pb-3 px-4 pt-4 flex flex-row items-center justify-between border-b border-border/60">
                   <div>
                     <CardTitle className="text-sm font-semibold">
@@ -519,74 +491,45 @@ export default function DashboardPage() {
                     </div>
                   ) : (
                     <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
-                      {budgetProgress.map((item) => {
-                        const isOver = item.spent > item.limit_amount;
-                        const isNear = item.percentage >= 85 && !isOver;
-
-                        return (
-                          <div key={item.id} className="space-y-1.5 text-xs">
-                            <div className="flex justify-between items-center font-medium">
-                              <span className="text-foreground">
-                                {item.category}
-                              </span>
-                              <span className="text-muted-foreground tabular-nums">
-                                <span
-                                  className={
-                                    isOver
-                                      ? "text-destructive font-semibold"
-                                      : isNear
-                                      ? "text-amber-600 dark:text-amber-400 font-semibold"
-                                      : "text-foreground font-semibold"
-                                  }
-                                >
-                                  {formatCurrency(item.spent, currency)}
-                                </span>{" "}
-                                / {formatCurrency(item.limit_amount, currency)}
-                              </span>
-                            </div>
-
-                            {/* Progress bar */}
-                            <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
-                              <div
-                                className={`h-full transition-all duration-200 ease-out ${
-                                  isOver
-                                    ? "bg-destructive"
-                                    : isNear
-                                    ? "bg-amber-500"
-                                    : "bg-foreground"
-                                }`}
-                                style={{
-                                  width: `${Math.min(item.percentage, 100)}%`,
-                                }}
-                              />
-                            </div>
-
-                            <div className="flex justify-between text-xs text-muted-foreground font-normal">
-                              <span>{item.percentage.toFixed(0)}% utilized</span>
-                              {isOver ? (
-                                <span className="text-destructive font-medium">
-                                  Exceeded
-                                </span>
-                              ) : isNear ? (
-                                <span className="text-amber-600 dark:text-amber-400 font-medium">
-                                  Warning (85%+)
-                                </span>
-                              ) : (
-                                <span>
-                                  {formatCurrency(Math.max(0, item.limit_amount - item.spent), currency)} left
-                                </span>
-                              )}
-                            </div>
+                      {budgetProgress.map((item) => (
+                        <div key={item.id} className="space-y-1.5 text-xs">
+                          <div className="flex justify-between items-center font-medium">
+                            <span className="text-foreground">{item.category}</span>
+                            <span className="text-muted-foreground tabular-nums">
+                              <span className={cn("font-semibold", BUDGET_STATUS_TEXT[item.status])}>
+                                {formatCurrency(item.spent, currency)}
+                              </span>{" "}
+                              / {formatCurrency(item.limit_amount, currency)}
+                            </span>
                           </div>
-                        );
-                      })}
+
+                          <BudgetProgress
+                            percentage={item.percentage}
+                            status={item.status}
+                            label={`${item.category} budget utilization`}
+                          />
+
+                          <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>{item.percentage.toFixed(0)}% utilized</span>
+                            {item.status === "exceeded" ? (
+                              <span className="text-destructive font-medium">Exceeded</span>
+                            ) : item.status === "warning" ? (
+                              <span className="text-warning font-medium">Nearing limit</span>
+                            ) : (
+                              <span>
+                                {formatCurrency(Math.max(0, item.limit_amount - item.spent), currency)} left
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </CardContent>
               </Card>
 
               {/* Community Feedback Card */}
-              <Card className="border-border bg-card">
+              <Card className="shadow-xs">
                 <CardHeader className="pb-2 px-4 pt-4 border-b border-border/60">
                   <CardTitle className="text-sm font-semibold">
                     Product Poll

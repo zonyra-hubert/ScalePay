@@ -50,7 +50,7 @@ export default function LandingPage() {
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-foreground">
         <div className="flex flex-col items-center gap-3">
           <div className="w-7 h-7 rounded-full border-2 border-foreground border-t-transparent animate-spin" />
-          <p className="text-xs font-medium text-muted-foreground">Loading ScalePay...</p>
+          <p className="text-xs font-medium text-muted-foreground">Loading ScalePay…</p>
         </div>
       </div>
     );
@@ -104,9 +104,18 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between animate-page-enter">
+    <div className="relative isolate min-h-screen bg-background text-foreground flex flex-col justify-between animate-page-enter">
+      {/* Soft spotlight + faint grid behind the hero */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_50%_at_50%_0%,color-mix(in_oklab,var(--chart-2)_14%,transparent),transparent)]"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 opacity-40 [mask-image:radial-gradient(70%_60%_at_50%_30%,black,transparent)] bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:48px_48px]"
+      />
       {/* Top Header */}
-      <header className="border-b border-border bg-background">
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-md">
         <div className="container mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5 font-semibold text-base tracking-tight">
             <Logo size={24} />
@@ -123,39 +132,40 @@ export default function LandingPage() {
         {/* Left Column: Product Information */}
         <div className="flex-1 space-y-6 max-w-xl text-left animate-stagger-1">
           <div className="space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs">
+              <span className="size-1.5 rounded-full bg-success" aria-hidden />
               Personal Wealth & Accounting
             </span>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-foreground leading-[1.15]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tighter text-foreground leading-[1.05] text-balance">
               Structured personal finance tracking.
             </h1>
-            <p className="text-muted-foreground text-sm sm:text-base leading-relaxed font-normal">
+            <p className="text-muted-foreground text-base sm:text-lg leading-relaxed text-pretty max-w-lg">
               Maintain a real-time transaction ledger, formulate monthly category budgets, and inspect cash flow trends with structured analytics.
             </p>
           </div>
 
           {/* Three Feature Highlights */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <div className="p-3.5 rounded-lg border border-border bg-card transition-colors duration-150">
-              <TrendingUp className="h-4 w-4 text-foreground mb-2" />
-              <h2 className="font-semibold text-xs text-foreground">Cash Flow Trends</h2>
-              <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug font-normal">
+            <div className="p-4 rounded-xl border border-border bg-card/80 backdrop-blur-sm shadow-xs transition-colors duration-150 hover:border-foreground/15">
+              <TrendingUp className="h-4 w-4 text-foreground mb-3" />
+              <h2 className="font-semibold text-sm text-foreground">Cash Flow Trends</h2>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-snug font-normal">
                 Track income vs. expense performance over time.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-lg border border-border bg-card transition-colors duration-150">
-              <Wallet className="h-4 w-4 text-foreground mb-2" />
-              <h2 className="font-semibold text-xs text-foreground">Budget Targets</h2>
-              <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug font-normal">
+            <div className="p-4 rounded-xl border border-border bg-card/80 backdrop-blur-sm shadow-xs transition-colors duration-150 hover:border-foreground/15">
+              <Wallet className="h-4 w-4 text-foreground mb-3" />
+              <h2 className="font-semibold text-sm text-foreground">Budget Targets</h2>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-snug font-normal">
                 Set category spending limits with threshold alerts.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-lg border border-border bg-card transition-colors duration-150">
-              <ShieldCheck className="h-4 w-4 text-foreground mb-2" />
-              <h2 className="font-semibold text-xs text-foreground">Data Isolation</h2>
-              <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug font-normal">
+            <div className="p-4 rounded-xl border border-border bg-card/80 backdrop-blur-sm shadow-xs transition-colors duration-150 hover:border-foreground/15">
+              <ShieldCheck className="h-4 w-4 text-foreground mb-3" />
+              <h2 className="font-semibold text-sm text-foreground">Data Isolation</h2>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-snug font-normal">
                 Protected by PostgreSQL Row-Level Security.
               </p>
             </div>
@@ -164,7 +174,7 @@ export default function LandingPage() {
 
         {/* Right Column: Authentication Card */}
         <div className="w-full max-w-md animate-stagger-2">
-          <Card className="border-border bg-card shadow-xs">
+          <Card className="rounded-xl bg-card/90 backdrop-blur-sm shadow-lg shadow-foreground/5">
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-semibold">
                 {isSignUp ? "Create an account" : "Sign in to ScalePay"}
@@ -250,13 +260,14 @@ export default function LandingPage() {
 
                   <Button
                     type="submit"
-                    className="w-full font-medium mt-1"
+                    size="lg"
+                    className="w-full mt-1"
                     disabled={authLoading}
                   >
                     {authLoading ? (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Authenticating...
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Authenticating…
                       </>
                     ) : isSignUp ? (
                       "Create Account"
@@ -286,7 +297,8 @@ export default function LandingPage() {
               <div className="pt-2 border-t border-border space-y-2">
                 <Button
                   variant="outline"
-                  className="w-full flex items-center justify-center gap-2 text-xs font-medium"
+                  size="lg"
+                  className="w-full"
                   onClick={handleDemoMode}
                 >
                   <span>Explore Offline Demo Mode</span>
@@ -302,7 +314,7 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="py-5 border-t border-border text-center text-xs text-muted-foreground font-normal">
+      <footer className="py-5 border-t border-border/60 text-center text-xs text-muted-foreground">
         <p>© 2026 ScalePay. All financial records strictly isolated by database policy.</p>
       </footer>
     </div>

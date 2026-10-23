@@ -68,9 +68,9 @@ export function NotificationsDropdown() {
   const getIcon = (type: string) => {
     switch (type) {
       case 'success':
-        return <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />;
+        return <CheckCircle2 className="h-4 w-4 text-success shrink-0" />;
       case 'warning':
-        return <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />;
+        return <AlertTriangle className="h-4 w-4 text-warning shrink-0" />;
       case 'error':
         return <AlertTriangle className="h-4 w-4 text-destructive shrink-0" />;
       default:
@@ -82,20 +82,22 @@ export function NotificationsDropdown() {
     <div className="relative" ref={dropdownRef}>
       {/* Bell Trigger */}
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-md border border-border bg-background text-foreground hover:bg-secondary transition-colors cursor-pointer flex items-center justify-center"
-        aria-label="View notifications"
+        className="relative size-9 rounded-md border border-border bg-background text-foreground hover:bg-secondary transition-colors cursor-pointer grid place-items-center"
+        aria-label={unreadCount > 0 ? `View notifications (${unreadCount} unread)` : "View notifications"}
+        aria-expanded={isOpen}
         id="notification-bell-btn"
       >
         <Bell className="h-4 w-4 text-muted-foreground" />
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 flex h-1.5 w-1.5 rounded-full bg-foreground" />
+          <span className="absolute top-1.5 right-1.5 flex size-2 rounded-full bg-destructive ring-2 ring-background" />
         )}
       </button>
 
       {/* Dropdown Panel */}
       {isOpen && (
-        <div className="fixed left-4 right-4 top-16 w-auto sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-88 rounded-lg border border-border bg-card text-foreground shadow-md z-50 overflow-hidden">
+        <div className="fixed left-4 right-4 top-16 w-auto sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-88 rounded-xl border border-border bg-popover text-foreground shadow-lg z-50 overflow-hidden animate-in fade-in-0 zoom-in-98 duration-150">
           {/* Header */}
           <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border/60 bg-muted/20">
             <div className="flex items-center gap-2">
@@ -110,7 +112,7 @@ export function NotificationsDropdown() {
               {unreadCount > 0 && (
                 <button
                   onClick={markAllAsRead}
-                  className="p-1 text-[11px] text-muted-foreground hover:text-foreground hover:bg-secondary rounded transition-colors flex items-center gap-1 cursor-pointer font-medium"
+                  className="p-1 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary rounded transition-colors flex items-center gap-1 cursor-pointer font-medium"
                   title="Mark all as read"
                 >
                   <Check className="h-3 w-3" />
@@ -120,7 +122,7 @@ export function NotificationsDropdown() {
               {notifications.length > 0 && (
                 <button
                   onClick={clearAll}
-                  className="p-1 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded transition-colors flex items-center gap-1 cursor-pointer font-medium"
+                  className="p-1 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded transition-colors flex items-center gap-1 cursor-pointer font-medium"
                   title="Clear all"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -138,7 +140,7 @@ export function NotificationsDropdown() {
                   <BellOff className="h-4 w-4" />
                 </div>
                 <h4 className="font-semibold text-xs text-foreground mb-0.5">No notifications</h4>
-                <p className="text-[11px] text-muted-foreground max-w-[200px]">
+                <p className="text-xs text-muted-foreground max-w-[200px]">
                   Alerts and budget threshold updates will appear here.
                 </p>
               </div>

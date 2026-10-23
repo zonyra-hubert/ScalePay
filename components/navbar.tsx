@@ -14,6 +14,7 @@ import {
   Settings,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { cn } from "@/lib/utils";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -28,10 +29,14 @@ export function Navbar() {
     { href: "/dashboard/settings", label: "Settings", icon: Settings },
   ];
 
+  // Overview matches exactly; other sections also own their nested routes.
+  const isActive = (href: string) =>
+    href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+
   return (
     <>
       {/* Top Header */}
-      <header className="sticky top-0 z-40 w-full border-b border-border bg-background">
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
         <div className="container mx-auto px-4 h-14 sm:h-16 flex items-center justify-between">
           {/* Logo & Brand */}
           <div className="flex items-center gap-8">
@@ -47,16 +52,18 @@ export function Navbar() {
             <nav className="hidden md:flex items-center gap-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = pathname === item.href;
+                const active = isActive(item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                      isActive
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
+                      active
                         ? "bg-secondary text-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-                    }`}
+                        : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
+                    )}
                   >
                     <Icon className="h-4 w-4" />
                     <span>{item.label}</span>
@@ -69,7 +76,7 @@ export function Navbar() {
           {/* Right side controls */}
           <div className="flex items-center gap-2 sm:gap-3">
             {isDemo && (
-              <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-warning/10 text-warning border border-warning/25">
                 Demo
               </span>
             )}
@@ -95,13 +102,14 @@ export function Navbar() {
                 <span className="text-xs font-medium text-foreground leading-tight">
                   {profile.full_name}
                 </span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {profile.email}
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => logOut()}
-                className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                className="size-9 grid place-items-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                 title="Sign Out"
                 aria-label="Sign Out"
                 id="logout-btn"
@@ -114,21 +122,31 @@ export function Navbar() {
       </header>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around py-2 border-t border-border bg-background">
+      <nav
+        aria-label="Primary"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] border-t border-border bg-background/85 backdrop-blur-md"
+      >
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href;
+          const active = isActive(item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 px-3 py-1 rounded-md text-[11px] font-medium transition-colors ${
-                isActive
-                  ? "text-foreground font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center gap-1 py-1.5 text-xs font-medium transition-colors",
+                active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              <Icon className="h-4 w-4" />
+              <span
+                className={cn(
+                  "h-7 w-12 grid place-items-center rounded-full transition-colors",
+                  active && "bg-secondary",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
               <span>{item.label}</span>
             </Link>
           );

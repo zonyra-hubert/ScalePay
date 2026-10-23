@@ -65,7 +65,7 @@ export function ForgotPasswordForm({ onBackToSignInClick }: ForgotPasswordFormPr
       {success ? (
         <div className="space-y-3 py-3 text-center">
           <div className="flex justify-center">
-            <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-success/10 text-success flex items-center justify-center">
               <CheckCircle2 className="h-5 w-5" />
             </div>
           </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { User, ShieldCheck } from 'lucide-react';
+import { User, ShieldCheck, Info } from 'lucide-react';
 import { useDatabase } from '@/hooks/use-database';
 import { ProfileForm } from '@/components/forms/profile-form';
 import { PasswordForm } from '@/components/forms/password-form';
@@ -12,6 +12,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { PageHeader } from '@/components/page-header';
+import { cn } from '@/lib/utils';
+
+const TABS = [
+  { id: 'profile', label: 'Profile & Preferences', icon: User },
+  { id: 'security', label: 'Security & Password', icon: ShieldCheck },
+] as const;
 
 type SettingsTab = 'profile' | 'security';
 
@@ -21,58 +28,63 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 animate-page-enter">
-      {/* Header section */}
-      <div className="pb-1 animate-stagger-1">
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
-          Account Settings
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-normal">
-          Manage currency preferences, appearance, notifications, and security credentials.
-        </p>
-      </div>
+      <PageHeader
+        title="Account Settings"
+        description="Manage currency preferences, appearance, notifications, and security credentials."
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-stagger-2">
-        {/* Navigation Tabs */}
-        <div className="flex flex-row md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0 scrollbar-none border-b md:border-b-0 border-border md:col-span-1">
-          <button
-            onClick={() => setActiveTab('profile')}
-            className={`flex items-center gap-2 px-3 py-2 rounded-md text-xs sm:text-sm font-medium transition-[background-color,color] duration-150 whitespace-nowrap cursor-pointer ${
-              activeTab === 'profile'
-                ? 'bg-secondary text-foreground font-semibold'
-                : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
-            }`}
-          >
-            <User size={15} />
-            <span>Profile & Preferences</span>
-          </button>
-          
-          <button
-            onClick={() => setActiveTab('security')}
-            className={`flex items-center gap-2 px-3 py-2 rounded-md text-xs sm:text-sm font-medium transition-[background-color,color] duration-150 whitespace-nowrap cursor-pointer ${
-              activeTab === 'security'
-                ? 'bg-secondary text-foreground font-semibold'
-                : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
-            }`}
-          >
-            <ShieldCheck size={15} />
-            <span>Security & Password</span>
-          </button>
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          aria-orientation="vertical"
+          className="flex flex-row md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0 border-b md:border-b-0 border-border md:col-span-1"
+        >
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`settings-tab-${id}`}
+              aria-selected={activeTab === id}
+              aria-controls={`settings-panel-${id}`}
+              onClick={() => setActiveTab(id)}
+              className={cn(
+                'flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-[background-color,color] duration-150 whitespace-nowrap cursor-pointer',
+                activeTab === id
+                  ? 'bg-secondary text-foreground'
+                  : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
+              )}
+            >
+              <Icon size={15} aria-hidden />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
 
         {/* Tab Content Pane */}
         <div className="md:col-span-3 space-y-6">
           {/* Demo Mode Notice */}
           {isDemo && (
-            <div className="p-3 rounded-md border border-amber-500/20 bg-amber-500/5 text-amber-900 dark:text-amber-300 text-xs flex items-start gap-2">
-              <span className="font-semibold block">Demo Mode Active:</span>
-              <span className="text-muted-foreground font-normal">
+            <div
+              role="status"
+              className="p-3 rounded-lg border border-warning/25 bg-warning/5 text-xs flex items-start gap-2"
+            >
+              <Info size={14} className="text-warning shrink-0 mt-px" aria-hidden />
+              <p className="text-muted-foreground">
+                <span className="font-semibold text-warning">Demo mode active.</span>{' '}
                 Settings updates are stored in your local browser storage session.
-              </span>
+              </p>
             </div>
           )}
 
           {activeTab === 'profile' && (
-            <Card className="border-border bg-card animate-in fade-in-0 duration-150">
+            <Card
+              role="tabpanel"
+              id="settings-panel-profile"
+              aria-labelledby="settings-tab-profile"
+              className="shadow-xs animate-in fade-in-0 duration-150"
+            >
               <CardHeader className="border-b border-border/60 pb-4 pt-4 px-5">
                 <CardTitle className="text-base font-semibold">Profile & Preferences</CardTitle>
                 <CardDescription className="text-xs">
@@ -86,7 +98,12 @@ export default function SettingsPage() {
           )}
 
           {activeTab === 'security' && (
-            <Card className="border-border bg-card animate-in fade-in-0 duration-150">
+            <Card
+              role="tabpanel"
+              id="settings-panel-security"
+              aria-labelledby="settings-tab-security"
+              className="shadow-xs animate-in fade-in-0 duration-150"
+            >
               <CardHeader className="border-b border-border/60 pb-4 pt-4 px-5">
                 <CardTitle className="text-base font-semibold">Security Settings</CardTitle>
                 <CardDescription className="text-xs">

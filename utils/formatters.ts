@@ -37,3 +37,23 @@ export function capitalize(str: string): string {
   if (!str) return '';
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
+
+// Month keys are YYYY-MM; math runs in UTC so local timezones can't shift the result.
+export function shiftMonth(monthString: string, delta: number): string {
+  const date = new Date(`${monthString}-01T12:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + delta);
+  return date.toISOString().substring(0, 7);
+}
+
+export function formatCompactCurrency(amount: number, currencyCode: string = 'GHS'): string {
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currencyCode,
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    }).format(amount);
+  } catch {
+    return formatCurrency(amount, currencyCode);
+  }
+}

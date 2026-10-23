@@ -14,16 +14,17 @@ export function ModeToggle() {
   }, []);
 
   if (!mounted) {
-    return <div className="w-8 h-8 rounded-md border border-border bg-muted/20" />;
+    return <div className="size-9 rounded-md border border-border bg-muted/20" />;
   }
 
   const isDark = resolvedTheme === "dark";
 
   return (
     <button
+      type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="p-2 rounded-md border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer flex items-center justify-center"
-      aria-label="Toggle theme"
+      className="size-9 rounded-md border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer grid place-items-center"
+      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       id="theme-toggle-btn"
     >
       {isDark ? (

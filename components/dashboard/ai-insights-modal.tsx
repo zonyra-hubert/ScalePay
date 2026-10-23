@@ -119,7 +119,7 @@ export function AIInsightsModal({
             ) : error ? (
               <div className="p-3.5 bg-destructive/10 text-destructive rounded-md border border-destructive/20 text-xs">
                 <p className="font-semibold">Unable to generate financial report</p>
-                <p className="text-[11px] mt-1 text-destructive/90">
+                <p className="text-xs mt-1 text-destructive/90">
                   {error.message || "Please check your network session and try again."}
                 </p>
                 <Button

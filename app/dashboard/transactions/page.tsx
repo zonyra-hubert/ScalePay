@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { TransactionForm } from '@/components/forms/transaction-form';
+import { PageHeader } from '@/components/page-header';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { CATEGORY_PRESETS } from '@/utils/constants';
 import { Transaction, TransactionType } from '@/types';
@@ -109,37 +110,35 @@ export default function TransactionsPage() {
       try {
         await removeTransaction(deletingTxId);
         setDeletingTxId(null);
-      } catch (err) {
-        console.error(err);
+      } catch {
+        // The provider already toasts failures; keep the dialog open so the user can retry.
       }
     }
   };
 
   return (
     <div className="space-y-6 animate-page-enter">
-      {/* Header Panel */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1 animate-stagger-1">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">Transaction Ledger</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-normal">
-            Filter, search, and reconcile payment records.
-          </p>
-        </div>
-        <Button onClick={() => setIsAddOpen(true)} className="h-8 gap-1.5 text-xs font-medium self-start sm:self-auto">
+      <PageHeader
+        title="Transaction Ledger"
+        description="Filter, search, and reconcile payment records."
+      >
+        <Button size="lg" className="h-9" onClick={() => setIsAddOpen(true)}>
           <Plus size={14} />
           <span>New Transaction</span>
         </Button>
-      </div>
+      </PageHeader>
 
       {/* Filters Card */}
-      <Card className="border-border bg-card animate-stagger-2">
+      <Card className="shadow-xs animate-stagger-2">
         <CardContent className="p-3 sm:p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {/* Search Input */}
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 text-muted-foreground h-3.5 w-3.5" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-3.5 w-3.5 pointer-events-none" aria-hidden />
               <Input
-                placeholder="Search description or title..."
+                type="search"
+                aria-label="Search transactions"
+                placeholder="Search description or title…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-8 text-xs h-8"
@@ -196,22 +195,26 @@ export default function TransactionsPage() {
       </Card>
 
       {/* Transaction Table */}
-      <Card className="border-border bg-card overflow-hidden animate-stagger-3">
+      <Card className="shadow-xs animate-stagger-3">
         <CardContent className="p-0">
           {filteredTransactions.length === 0 ? (
-            <div className="py-12 text-center text-xs text-muted-foreground font-normal">
-              No transactions match the specified filter criteria.
+            <div className="py-14 flex flex-col items-center text-center gap-2">
+              <div className="size-11 grid place-items-center rounded-full bg-secondary text-muted-foreground">
+                <Search size={18} aria-hidden />
+              </div>
+              <p className="text-sm font-medium text-foreground">No matching transactions</p>
+              <p className="text-xs text-muted-foreground">Try a different search or clear the filters.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-border/70 bg-muted/20 text-muted-foreground font-medium">
+                  <tr className="border-b border-border bg-muted/40 text-muted-foreground font-medium">
                     <th className="py-3 px-4 font-medium">Description</th>
                     <th className="py-3 px-4 hidden md:table-cell font-medium">Category</th>
                     <th className="py-3 px-4 hidden sm:table-cell font-medium">Date</th>
                     <th className="py-3 px-4 text-right font-medium">Amount</th>
-                    <th className="py-3 px-4 text-center w-20 font-medium">Actions</th>
+                    <th className="py-3 px-4 text-center w-20 font-medium"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
@@ -222,7 +225,13 @@ export default function TransactionsPage() {
                         {/* Title and Mobile Details */}
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
-                            <div className="p-1.5 rounded-md bg-secondary text-muted-foreground shrink-0 border border-border/60">
+                            <div
+                              className="size-8 grid place-items-center rounded-lg shrink-0"
+                              style={{
+                                backgroundColor: `color-mix(in oklab, ${preset?.color || '#94a3b8'} 14%, transparent)`,
+                                color: preset?.color || '#94a3b8',
+                              }}
+                            >
                               {getCategoryIcon(tx.category)}
                             </div>
                             <div className="min-w-0">
@@ -241,7 +250,7 @@ export default function TransactionsPage() {
 
                         {/* Category (Hidden Mobile) */}
                         <td className="py-3 px-4 hidden md:table-cell">
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-secondary text-secondary-foreground border border-border/60">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-secondary text-secondary-foreground">
                             <span
                               className="w-1.5 h-1.5 rounded-full"
                               style={{ backgroundColor: preset?.color || '#94a3b8' }}
@@ -257,7 +266,7 @@ export default function TransactionsPage() {
 
                         {/* Amount */}
                         <td className={`py-3 px-4 text-right text-sm font-semibold tabular-nums ${
-                          tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'
+                          tx.type === 'income' ? 'text-success' : 'text-foreground'
                         }`}>
                           {tx.type === 'income' ? '+' : '-'}{formatCurrency(tx.amount, currency)}
                         </td>
@@ -265,22 +274,25 @@ export default function TransactionsPage() {
                         {/* Actions */}
                         <td className="py-3 px-4">
                           <div className="flex items-center justify-center gap-1">
-                            <button
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
                               onClick={() => setEditingTransaction(tx)}
-                              className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors duration-150 cursor-pointer"
-                              title="Edit Transaction"
-                              aria-label="Edit Transaction"
+                              title="Edit transaction"
+                              aria-label={`Edit ${tx.title}`}
                             >
                               <Edit2 size={13} />
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              className="hover:text-destructive hover:bg-destructive/10"
                               onClick={() => setDeletingTxId(tx.id)}
-                              className="p-1.5 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors duration-150 cursor-pointer"
-                              title="Delete Transaction"
-                              aria-label="Delete Transaction"
+                              title="Delete transaction"
+                              aria-label={`Delete ${tx.title}`}
                             >
                               <Trash2 size={13} />
-                            </button>
+                            </Button>
                           </div>
                         </td>
                       </tr>
