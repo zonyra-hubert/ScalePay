@@ -10,6 +10,32 @@ import {
 } from "@/components/providers/notification-provider";
 import { supabase } from "@/lib/supabase";
 import { formatCurrency } from "@/utils/formatters";
+import { withTimeout } from "@/lib/utils";
+
+const CACHE_KEY_PREFIX = "scalepay:user-cache:";
+const REQUEST_TIMEOUT_MS = 12000;
+
+interface UserDataCache {
+  profile: Profile;
+  transactions: Transaction[];
+  budgets: Budget[];
+  month: string;
+}
+
+function readUserCache(userId: string): UserDataCache | null {
+  try {
+    const stored = localStorage.getItem(`${CACHE_KEY_PREFIX}${userId}`);
+    if (!stored) return null;
+    const cache = JSON.parse(stored) as UserDataCache;
+    return cache.profile?.id === userId &&
+      Array.isArray(cache.transactions) &&
+      Array.isArray(cache.budgets)
+      ? cache
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 interface DatabaseContextType {
   isDemo: boolean;
@@ -77,29 +103,68 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
 
   const isInitialRef = useRef(true);
 
+  useEffect(() => {
+    if (!profile || getDb().isDemoMode) return;
+    try {
+      localStorage.setItem(
+        `${CACHE_KEY_PREFIX}${profile.id}`,
+        JSON.stringify({
+          profile,
+          transactions,
+          budgets,
+          month: activeMonth,
+        } satisfies UserDataCache),
+      );
+    } catch (err) {
+      console.warn("Unable to cache account data locally:", err);
+    }
+  }, [activeMonth, profile, transactions, budgets]);
+
   // Load user profile & initial transactions
   useEffect(() => {
     let active = true;
 
-    async function loadData() {
-      if (isInitialRef.current) {
-        setLoading(true);
-        isInitialRef.current = false;
-      } else {
-        setIsSyncing(true);
-      }
+    function hydrateCache(userId: string) {
+      const cache = readUserCache(userId);
+      if (!cache) return false;
+      setProfile(cache.profile);
+      setTransactions(cache.transactions);
+      setBudgets(cache.month === activeMonth ? cache.budgets : []);
+      setLoading(false);
+      return true;
+    }
 
+    async function reloadAuthenticatedData(
+      userId?: string,
+      showLoader = false,
+    ) {
+      if (!active) return;
+      const hasCache = userId ? hydrateCache(userId) : false;
+      if (showLoader && !hasCache) setLoading(true);
+      setIsSyncing(true);
       try {
-        const userProfile = await getDb().getProfile();
+        const userProfile = await withTimeout(
+          getDb().getProfile(),
+          REQUEST_TIMEOUT_MS,
+          "Profile request timed out",
+        );
         if (!active) return;
         setProfile(userProfile);
 
         if (userProfile) {
-          const txs = await getDb().getTransactions();
+          const txs = await withTimeout(
+            getDb().getTransactions(),
+            REQUEST_TIMEOUT_MS,
+            "Transaction request timed out",
+          );
           if (!active) return;
           setTransactions(txs);
 
-          const bgts = await getDb().getBudgets(activeMonth);
+          const bgts = await withTimeout(
+            getDb().getBudgets(activeMonth),
+            REQUEST_TIMEOUT_MS,
+            "Budget request timed out",
+          );
           if (!active) return;
           setBudgets(bgts);
         } else {
@@ -107,7 +172,7 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
           setBudgets([]);
         }
       } catch (err) {
-        console.error("Failed to load initial data:", err);
+        console.error("Failed to refresh account data:", err);
       } finally {
         if (active) {
           setLoading(false);
@@ -116,38 +181,39 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
       }
     }
 
-    loadData();
-
-    // Listen to Supabase auth state changes if Supabase is active
-    if (!getDb().isDemoMode && supabase) {
-      async function reloadAuthenticatedData() {
-        if (!active) return;
+    async function loadData() {
+      if (isInitialRef.current) {
         setLoading(true);
+        isInitialRef.current = false;
+      }
+
+      let sessionUserId: string | undefined;
+      if (!getDb().isDemoMode && supabase) {
         try {
-          const userProfile = await getDb().getProfile();
+          const {
+            data: { session },
+          } = await withTimeout(
+            supabase.auth.getSession(),
+            5000,
+            "Session lookup timed out",
+          );
           if (!active) return;
-          setProfile(userProfile);
-          if (userProfile) {
-            const txs = await getDb().getTransactions();
-            if (!active) return;
-            setTransactions(txs);
-            const bgts = await getDb().getBudgets(activeMonth);
-            if (!active) return;
-            setBudgets(bgts);
-          } else {
-            setTransactions([]);
-            setBudgets([]);
-          }
+          sessionUserId = session?.user.id;
         } catch (err) {
-          console.error("Failed to reload authenticated data:", err);
-        } finally {
-          if (active) setLoading(false);
+          console.warn("Unable to restore the cached account session:", err);
         }
       }
 
+      await reloadAuthenticatedData(sessionUserId, true);
+    }
+
+    void loadData();
+
+    // Listen to Supabase auth state changes if Supabase is active
+    if (!getDb().isDemoMode && supabase) {
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange((event) => {
+      } = supabase.auth.onAuthStateChange((event, session) => {
         if (!active) return;
 
         if (
@@ -155,8 +221,13 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
           event === "TOKEN_REFRESHED" ||
           event === "USER_UPDATED"
         ) {
+          const userId = session?.user.id;
+          setProfile(null);
+          setTransactions([]);
+          setBudgets([]);
+          setLoading(true);
           setTimeout(() => {
-            void reloadAuthenticatedData();
+            void reloadAuthenticatedData(userId, true);
           }, 0);
         } else if (event === "SIGNED_OUT") {
           setProfile(null);
@@ -165,9 +236,19 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
         }
       });
 
+      const refreshWhenVisible = () => {
+        if (document.visibilityState === "visible") {
+          void reloadAuthenticatedData();
+        }
+      };
+      document.addEventListener("visibilitychange", refreshWhenVisible);
+      window.addEventListener("focus", refreshWhenVisible);
+
       return () => {
         active = false;
         subscription.unsubscribe();
+        document.removeEventListener("visibilitychange", refreshWhenVisible);
+        window.removeEventListener("focus", refreshWhenVisible);
       };
     }
 
