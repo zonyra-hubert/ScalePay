@@ -93,12 +93,12 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
         const userProfile = await getDb().getProfile();
         if (!active) return;
         setProfile(userProfile);
-        
+
         if (userProfile) {
           const txs = await getDb().getTransactions();
           if (!active) return;
           setTransactions(txs);
-          
+
           const bgts = await getDb().getBudgets(activeMonth);
           if (!active) return;
           setBudgets(bgts);
@@ -120,9 +120,34 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
 
     // Listen to Supabase auth state changes if Supabase is active
     if (!getDb().isDemoMode && supabase) {
+      async function reloadAuthenticatedData() {
+        if (!active) return;
+        setLoading(true);
+        try {
+          const userProfile = await getDb().getProfile();
+          if (!active) return;
+          setProfile(userProfile);
+          if (userProfile) {
+            const txs = await getDb().getTransactions();
+            if (!active) return;
+            setTransactions(txs);
+            const bgts = await getDb().getBudgets(activeMonth);
+            if (!active) return;
+            setBudgets(bgts);
+          } else {
+            setTransactions([]);
+            setBudgets([]);
+          }
+        } catch (err) {
+          console.error("Failed to reload authenticated data:", err);
+        } finally {
+          if (active) setLoading(false);
+        }
+      }
+
       const {
         data: { subscription },
-      } = supabase.auth.onAuthStateChange(async (event) => {
+      } = supabase.auth.onAuthStateChange((event) => {
         if (!active) return;
 
         if (
@@ -130,23 +155,9 @@ function DatabaseProviderWrapper({ children }: { children: React.ReactNode }) {
           event === "TOKEN_REFRESHED" ||
           event === "USER_UPDATED"
         ) {
-          setLoading(true);
-          try {
-            // Re-load profile and data
-            const userProfile = await getDb().getProfile();
-            if (!active) return;
-            setProfile(userProfile);
-            if (userProfile) {
-              const txs = await getDb().getTransactions();
-              if (!active) return;
-              setTransactions(txs);
-              const bgts = await getDb().getBudgets(activeMonth);
-              if (!active) return;
-              setBudgets(bgts);
-            }
-          } finally {
-            if (active) setLoading(false);
-          }
+          setTimeout(() => {
+            void reloadAuthenticatedData();
+          }, 0);
         } else if (event === "SIGNED_OUT") {
           setProfile(null);
           setTransactions([]);
